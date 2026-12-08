@@ -1,5 +1,10 @@
 import { Box } from '@mui/material';
-import { getReleases, organizeReleases } from '@chtc/web-components';
+import semver from 'semver';
+import {
+  getReleases,
+  organizeReleases,
+  GitHubRelease,
+} from '@chtc/web-components';
 import ReleaseSection from './ReleaseSection';
 import ReleaseNav from './ReleaseNav';
 import { Section, SectionHeading } from '@/components/ui/Section';
@@ -14,9 +19,26 @@ export const metadata = listingMetadata(
 const idFor = (name: string) => `release-${name}`;
 const labelFor = (name: string) => name[0].toUpperCase() + name.slice(1);
 
+/**
+ * Sort releases newest-first by semver tag. GitHub returns releases by
+ * publish date, so a late patch to an old series (e.g. v7.27.x) would
+ * otherwise place that series above a newer one (e.g. v26.0).
+ * organizeReleases keeps first-seen order, so sorting here orders both
+ * the series and the patches within each series.
+ */
+const sortBySemver = (releases: GitHubRelease[]) =>
+  [...releases].sort((a, b) => {
+    const va = semver.valid(a.tag_name);
+    const vb = semver.valid(b.tag_name);
+    if (va && vb) return semver.rcompare(va, vb);
+    if (va) return -1;
+    if (vb) return 1;
+    return 0;
+  });
+
 const Page = async () => {
   const organizedReleases = organizeReleases(
-    await getReleases('PelicanPlatform', 'pelican')
+    sortBySemver(await getReleases('PelicanPlatform', 'pelican'))
   );
   const versions = Object.keys(organizedReleases);
   const navItems = versions.map((name) => ({
